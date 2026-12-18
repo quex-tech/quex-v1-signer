@@ -1,3 +1,4 @@
+import json
 from base64 import b64decode
 from typing import Any
 
@@ -5,7 +6,7 @@ from eth_abi import encode as eth_abi_encode
 from eth_keys import keys
 from flask import Blueprint, request
 
-from quex_backend import account, get_quote, patch_processor
+from quex_backend import account, get_attestation, get_quote, patch_processor
 from quex_backend.encryption import EncryptedPatchProcessingError
 from quex_backend.models import (
     DataItem,
@@ -49,6 +50,18 @@ def quote() -> dict[str, Any]:
     quote_bin = get_quote(sk.public_key.to_bytes())
     quote = TDQuote.deserialize(quote_bin)  # type: ignore[arg-type]
     return b64dict(quote)
+
+
+@bp.route("/attestation")
+def attestation() -> dict[str, Any]:
+    """Raw evidence for a verifier: hex TDX quote bound to the signer public key, plus the RTMR3 event log."""
+    sk = keys.PrivateKey(account.key)
+    reply = get_attestation(sk.public_key.to_bytes())
+    return {
+        "quote": reply["quote"],
+        "event_log": json.loads(reply["event_log"]),
+        "report_data": reply["report_data"],
+    }
 
 
 @bp.route("/address")
