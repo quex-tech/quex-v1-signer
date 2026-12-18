@@ -11,22 +11,31 @@ import os
 import pathlib
 import tomllib
 from eth_account import Account
+from quex_backend import dstack
 from quex_backend.encryption import EncryptedPatchProcessor
 from Crypto.Random import get_random_bytes
 
 dotenv.load_dotenv()
 
+DSTACK_SOCKET = os.environ.get("DSTACK_SOCKET", "/var/run/dstack.sock")
+
+# Evidence source: a file under DEBUG, the dstack guest agent where its socket exists, libtdx_attest otherwise.
 if os.environ.get("DEBUG"):
-    def get_quote(report_data: bytes) -> bytes:
+    def get_attestation(report_data: bytes) -> dict[str, Any]:
         with open("quote.dat", 'rb') as f:
-            quote_bin = f.read()
-        return quote_bin
-    def get_report(report_data: bytes) -> bytes:
-        with open("report.dat", 'rb') as f:
-            report_bin = f.read()
-        return report_bin
+            return {"quote": f.read().hex(), "event_log": "[]", "report_data": report_data.hex()}
+elif os.path.exists(DSTACK_SOCKET):
+    def get_attestation(report_data: bytes) -> dict[str, Any]:
+        return dstack.get_attestation(DSTACK_SOCKET, report_data)
 else:
-    from pyquex_tdx import get_quote, get_report  # type: ignore[no-redef]
+    import pyquex_tdx
+
+    def get_attestation(report_data: bytes) -> dict[str, Any]:
+        quote: bytes = pyquex_tdx.get_quote(report_data)
+        return {"quote": quote.hex(), "event_log": "[]", "report_data": report_data.hex()}
+
+def get_quote(report_data: bytes) -> bytes:
+    return bytes.fromhex(get_attestation(report_data)["quote"])
 
 def get_sk() -> str:
     env_sk = os.getenv("TD_SECRET_KEY")

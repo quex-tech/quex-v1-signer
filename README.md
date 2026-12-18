@@ -32,6 +32,10 @@ deactivate
   functionality. The endpoint `/quote` will attempt to read attestation quote from binary file `quote.dat`. To test this
   endpoint, supply `quote.dat` additionally
 
++ `DSTACK_SOCKET`: path to the dstack guest agent socket, default `/var/run/dstack.sock`. When the socket exists (a
+  dstack CVM, for example on Phala Cloud), the attestation quote and the event log are taken from the agent, and
+  `pyquex-tdx` is not needed. Mount the socket into the container to enable this
+
 The environment variables can be set inside `.env` file:
 ```sh
 $ cat .env
@@ -84,6 +88,12 @@ Response example:
 ```
 
 `value` is the base64 encoding of either Ethereum Solidity Contract ABI, or Cardano Plutus CBOR encoding of the jq-processed HTTP response, depending on `action` contents.
+
+## Attestation
+
++ `/quote`: the TDX quote parsed into fields. Its report data is the signer public key
++ `/attestation`: the raw evidence for a verifier: hex `quote`, `event_log` (RTMR3 events, empty outside dstack) and
+  `report_data`
 
 ## Supported JQ operations
 + `+`, `-`, `*`, `/`, `%`
